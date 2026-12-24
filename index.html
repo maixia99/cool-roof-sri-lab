@@ -190,7 +190,11 @@
     color: var(--muted);
     margin-right: 4px;
   }
-  .preset-bar .btn { font-size: 12px; padding: 6px 10px; }
+  .preset-wrap { margin-bottom: 18px; }
+  .preset-bar .btn { font-size: 12px; padding: 6px 10px; line-height: 1.3; }
+  .preset-bar .btn .p-meta { font-size: 10.5px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+  .preset-bar .btn.active .p-meta { color: rgba(255,255,255,0.85); }
+  .preset-note { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
   /* KPI Strip */
   .kpi-grid {
@@ -547,13 +551,18 @@
     <div class="status-strip" id="statusStrip"></div>
   </div>
 
-  <!-- Coating Presets (Mode 1) -->
-  <div class="preset-bar no-print" id="presetBar">
-    <span class="preset-label">Presets:</span>
-    <button class="btn active" data-rho="0.92" data-eps="0.94">Radiative Cooling White (ρ=0.92, ε=0.94)</button>
-    <button class="btn" data-rho="0.85" data-eps="0.90">High-Reflectance Cool Roof (ρ=0.85, ε=0.90)</button>
-    <button class="btn" data-rho="0.72" data-eps="0.88">Standard White Coating (ρ=0.72, ε=0.88)</button>
-    <button class="btn" data-rho="0.30" data-eps="0.25">Bare Aged Metal (ρ=0.30, ε=0.25)</button>
+  <!-- Typical Roof Presets (Mode 1) -->
+  <div class="preset-wrap no-print" id="presetBar">
+    <div class="preset-bar" style="margin-bottom:4px;">
+      <span class="preset-label">Typical Roof Presets:</span>
+      <button type="button" class="btn" data-rho="0.05" data-eps="0.90">Black Membrane <span class="p-meta">(0.05 / 0.90)</span></button>
+      <button type="button" class="btn" data-rho="0.12" data-eps="0.90">Dark Shingle <span class="p-meta">(0.12 / 0.90)</span></button>
+      <button type="button" class="btn" data-rho="0.45" data-eps="0.15">Unpainted Metal <span class="p-meta">(0.45 / 0.15)</span></button>
+      <button type="button" class="btn" data-rho="0.65" data-eps="0.88">Painted Metal (White) <span class="p-meta">(0.65 / 0.88)</span></button>
+      <button type="button" class="btn" data-rho="0.80" data-eps="0.90">White TPO / PVC <span class="p-meta">(0.80 / 0.90)</span></button>
+      <button type="button" class="btn active" data-rho="0.92" data-eps="0.94">Cool White Coating <span class="p-meta">(0.92 / 0.94)</span></button>
+    </div>
+    <p class="preset-note">Representative initial values for quick comparison; formal ratings vary by product and aging.</p>
   </div>
 
   <!-- KPI Summary -->
@@ -1169,6 +1178,10 @@
     `;
   }
 
+  function clearPresetActive() {
+    document.querySelectorAll('#presetBar .btn').forEach(b => b.classList.remove('active'));
+  }
+
   function syncPair(rangeId, numId, key, min, max) {
     const r = document.getElementById(rangeId);
     const n = document.getElementById(numId);
@@ -1176,6 +1189,7 @@
       state[key] = clamp(val, min, max);
       r.value = state[key];
       n.value = state[key];
+      if (key === 'rho' || key === 'eps') clearPresetActive();
       updateAll();
     };
     r.addEventListener('input', () => handler(r.value));
@@ -1204,6 +1218,10 @@
     document.getElementById('irrNum').value = state.irr;
     document.getElementById('taNum').value = state.taC;
     document.getElementById('tskyNum').value = state.tskyC;
+    document.querySelectorAll('#presetBar .btn').forEach(b => {
+      const match = Math.abs(Number(b.dataset.rho) - state.rho) < 1e-4 && Math.abs(Number(b.dataset.eps) - state.eps) < 1e-4;
+      b.classList.toggle('active', match);
+    });
 
     syncPair('rhoRange', 'rhoNum', 'rho', 0, 1);
     syncPair('epsRange', 'epsNum', 'eps', 0.05, 1);
