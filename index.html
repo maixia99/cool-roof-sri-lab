@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cool Roof SRI &amp; Surface Temperature Lab | Free Thermal Balance Calculator</title>
+<meta name="description" content="Free interactive Solar Reflectance Index (SRI) and steady-state surface temperature calculator with thermal balance solver, wind regime comparison, and 2D contour heatmap.">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+  if (typeof Plotly === 'undefined') {
+    var fallback = document.createElement('script');
+    fallback.src = 'https://cdn.bootcdn.net/ajax/libs/plotly.js/2.35.2/plotly.min.js';
+    fallback.onload = function () {
+      if (typeof window.__reRenderSriContour === 'function') window.__reRenderSriContour();
+    };
+    document.head.appendChild(fallback);
+  }
+</script>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #1d4ed8;
+    --primary-dark: #1e40af;
+    --primary-soft: #eff6ff;
+    --accent-sun: #f59e0b;
+    --accent-rad: #7c3aed;
+    --accent-conv: #0284c7;
+    --accent-cool: #059669;
+    --accent-heat: #dc2626;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px 16px 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 1180px; margin: 0 auto; }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .title-group h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid #bfdbfe;
+    letter-spacing: 0.01em;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons */
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 8px 13px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { border-color: #cbd5e1; background: #f1f5f9; }
+  .btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: background 0.15s ease;
+  }
+  .btn-primary:hover { background: var(--primary-dark); }
+
+  /* Mode & Target Bar */
+  .mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .mode-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-tab:hover { background: #f1f5f9; color: var(--text); }
+  .mode-tab.active {
+    background: var(--primary-soft);
+    border-color: #bfdbfe;
+    color: var(--primary);
+  }
+  .status-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .pill-pass { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .pill-warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .pill-neutral { background: #f1f5f9; color: #334155; border: 1px solid var(--border); }
+
+  /* Preset Bar */
+  .preset-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .preset-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+  .preset-bar .btn { font-size: 12px; padding: 6px 10px; }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .kpi-value {
+    font-size: 30px;
+    font-weight: 700;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Main Layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 350px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .card .desc {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* Inputs */
+  .control-group { margin-bottom: 14px; }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .control-header span.unit {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 12px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .num-input {
+    width: 78px;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    background: #fff;
+    color: var(--text);
+  }
+  .num-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12);
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .field-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .field-box label {
+    display: block;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .field-box input {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    background: #fff;
+  }
+  .seg-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .seg-btn {
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--text);
+    padding: 7px 6px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+  .seg-btn small {
+    display: block;
+    font-weight: 400;
+    color: var(--muted);
+    font-size: 10.5px;
+    margin-top: 1px;
+  }
+  .seg-btn.active {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .seg-btn.active small { color: var(--primary); }
+
+  /* Comparison Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    background: #f8fafc;
+    border-top: 1px solid var(--border);
+  }
+  tr.highlight-row { background: #eff6ff; font-weight: 600; }
+
+  /* Energy SVG & Temperature Ruler */
+  .svg-wrap { width: 100%; overflow: hidden; }
+  .svg-wrap svg { width: 100%; height: auto; display: block; }
+  .ruler-wrap { margin-top: 10px; }
+  .ruler-bar {
+    position: relative;
+    height: 12px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #059669 0%, #38bdf8 30%, #f59e0b 65%, #dc2626 100%);
+    margin: 26px 0 8px;
+  }
+  .ruler-marker {
+    position: absolute;
+    top: -6px;
+    width: 4px;
+    height: 24px;
+    background: #0f172a;
+    border-radius: 2px;
+    transform: translateX(-50%);
+  }
+  .ruler-marker.ref-white { background: #0284c7; }
+  .ruler-marker.ref-black { background: #dc2626; }
+  .ruler-marker.ref-sample { background: #059669; width: 5px; }
+  .ruler-marker-label {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .ruler-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Contour Plot */
+  #sri-contour-zone {
+    width: 100%;
+    height: 410px;
+    min-height: 320px;
+  }
+
+  /* Formula Note */
+  .note-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .note-box code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #e2e8f0;
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 11.5px;
+  }
+
+  /* Gumroad Pro CTA */
+  .cta-card {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc;
+    border-radius: 14px;
+    padding: 26px 28px;
+    margin-top: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    box-shadow: var(--shadow-md);
+  }
+  .cta-content { max-width: 680px; }
+  .cta-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #60a5fa;
+    margin-bottom: 6px;
+  }
+  .cta-card h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #ffffff;
+  }
+  .cta-card p {
+    font-size: 13.5px;
+    color: #cbd5e1;
+    line-height: 1.55;
+  }
+  .cta-features {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: #e2e8f0;
+  }
+  .cta-action {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .cta-price-note {
+    font-size: 11.5px;
+    color: #94a3b8;
+  }
+
+  footer {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 960px) {
+    .main-grid { grid-template-columns: 1fr; }
+    #sri-contour-zone { height: 360px; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 14px 12px 48px; }
+    .title-group h1 { font-size: 20px; }
+    .mode-bar { flex-direction: column; align-items: stretch; }
+    .mode-tabs { flex-direction: column; }
+    .field-grid { grid-template-columns: 1fr; }
+    .kpi-value { font-size: 26px; }
+    #sri-contour-zone { height: 320px; }
+    .cta-card { padding: 20px; }
+    .cta-action { align-items: stretch; width: 100%; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    .card, .kpi-card { box-shadow: none; break-inside: avoid; }
+    .main-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title-group">
+      <h1>Cool Roof SRI &amp; Surface Temperature Lab <span class="badge">Free Engineering Tool</span></h1>
+      <p class="subtitle">Solar Reflectance Index (SRI), steady-state thermal balance solver, wind regime comparison &amp; 2D design heatmap</p>
+    </div>
+    <div class="header-actions no-print">
+      <button class="btn" id="btnShare">Copy Share Link</button>
+      <button class="btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <!-- Mode Switcher & Target Status -->
+  <div class="mode-bar no-print">
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tabModeIter">Mode 1: Optical Parameters (Thermal Balance)</button>
+      <button class="mode-tab" id="tabModeField">Mode 2: Field-Measured Surface Temps</button>
+    </div>
+    <div class="status-strip" id="statusStrip"></div>
+  </div>
+
+  <!-- Coating Presets (Mode 1) -->
+  <div class="preset-bar no-print" id="presetBar">
+    <span class="preset-label">Presets:</span>
+    <button class="btn active" data-rho="0.92" data-eps="0.94">Radiative Cooling White (ρ=0.92, ε=0.94)</button>
+    <button class="btn" data-rho="0.85" data-eps="0.90">High-Reflectance Cool Roof (ρ=0.85, ε=0.90)</button>
+    <button class="btn" data-rho="0.72" data-eps="0.88">Standard White Coating (ρ=0.72, ε=0.88)</button>
+    <button class="btn" data-rho="0.30" data-eps="0.25">Bare Aged Metal (ρ=0.30, ε=0.25)</button>
+  </div>
+
+  <!-- KPI Summary -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Solar Reflectance Index (SRI)</div>
+      <div class="kpi-value" id="kpiSri">--</div>
+      <div class="kpi-sub" id="kpiSriSub">Medium wind reference (h<sub>c</sub> = 12 W/m²·K)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Steady Surface Temp (T<sub>s</sub>)</div>
+      <div class="kpi-value" id="kpiTs">--</div>
+      <div class="kpi-sub" id="kpiTsSub">ΔT vs. ambient air</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">vs. Black Reference (T<sub>b</sub>)</div>
+      <div class="kpi-value" id="kpiDropBlack">--</div>
+      <div class="kpi-sub" id="kpiBlackSub">Black ref: ρ=0.05, ε=0.90</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Target Threshold Check</div>
+      <div class="kpi-value" id="kpiTargetStatus" style="font-size:22px; padding-top:6px;">--</div>
+      <div class="kpi-sub" id="kpiTargetSub">Margin to target SRI</div>
+    </div>
+  </section>
+
+  <div class="main-grid">
+    <!-- Left Column: Inputs -->
+    <aside>
+      <!-- Mode 1 Controls -->
+      <div class="card" id="panelIter">
+        <h2>Optical &amp; Environmental Inputs</h2>
+        <p class="desc">Adjust surface properties and boundary conditions. Equilibrium temperature solves via Newton–Raphson iteration.</p>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="rhoNum">Solar Reflectance (ρ)</label>
+            <span class="unit">0.00 – 1.00</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="rhoRange" min="0" max="1" step="0.01" value="0.92">
+            <input type="number" id="rhoNum" class="num-input" min="0" max="1" step="0.01" value="0.92">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="epsNum">Thermal Emittance (ε)</label>
+            <span class="unit">0.05 – 1.00</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="epsRange" min="0.05" max="1" step="0.01" value="0.94">
+            <input type="number" id="epsNum" class="num-input" min="0.05" max="1" step="0.01" value="0.94">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label>Wind Regime (Convection h<sub>c</sub>)</label>
+            <span class="unit">W/(m²·K)</span>
+          </div>
+          <div class="seg-group" id="windSelector">
+            <button type="button" class="seg-btn" data-wind="low">Low<small>0–2 m/s · h<sub>c</sub>=5</small></button>
+            <button type="button" class="seg-btn active" data-wind="med">Medium<small>2–6 m/s · h<sub>c</sub>=12</small></button>
+            <button type="button" class="seg-btn" data-wind="high">High<small>6–10 m/s · h<sub>c</sub>=30</small></button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-header">
+            <label for="targetSriNum">Target SRI Line (Contour &amp; Check)</label>
+            <span class="unit">adjustable</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="targetSriRange" min="50" max="125" step="1" value="100">
+            <input type="number" id="targetSriNum" class="num-input" min="0" max="135" step="1" value="100">
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field-box">
+            <label for="irrNum">Solar Irradiance I (W/m²)</label>
+            <input type="number" id="irrNum" min="100" max="1400" step="10" value="1000">
+          </div>
+          <div class="field-box">
+            <label for="taNum">Ambient Air T<sub>a</sub> (°C)</label>
+            <input type="number" id="taNum" min="-20" max="60" step="0.1" value="36.85">
+          </div>
+          <div class="field-box">
+            <label for="tskyNum">Sky Temp T<sub>sky</sub> (°C)</label>
+            <input type="number" id="tskyNum" min="-40" max="50" step="0.1" value="26.85">
+          </div>
+          <div class="field-box">
+            <label for="unitSelect">Display Unit</label>
+            <select id="unitSelect" style="width:100%; padding:5px 6px; border:1px solid var(--border); border-radius:6px; font-size:13px; background:#fff;">
+              <option value="C" selected>Celsius (°C)</option>
+              <option value="F">Fahrenheit (°F)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode 2 Controls -->
+      <div class="card hidden" id="panelField">
+        <h2>Field-Measured Plate Temperatures</h2>
+        <p class="desc">Enter outdoor test plate temperatures measured simultaneously under stable clear-sky conditions to compute direct SRI by linear interpolation.</p>
+        <div class="field-grid">
+          <div class="field-box">
+            <label for="fTs">Sample Plate T<sub>s</sub> (°C)</label>
+            <input type="number" id="fTs" step="0.1" value="35.2">
+          </div>
+          <div class="field-box">
+            <label for="fTb">Black Ref Plate T<sub>b</sub> (°C)</label>
+            <input type="number" id="fTb" step="0.1" value="72.5">
+          </div>
+          <div class="field-box">
+            <label for="fTw">White Ref Plate T<sub>w</sub> (°C)</label>
+            <input type="number" id="fTw" step="0.1" value="41.0">
+          </div>
+          <div class="field-box">
+            <label for="fTa">Ambient Air T<sub>a</sub> (°C)</label>
+            <input type="number" id="fTa" step="0.1" value="32.0">
+          </div>
+        </div>
+        <div class="note-box" style="margin-top:12px;">
+          Direct field ratio: <code>SRI = (T_b - T_s) / (T_b - T_w) × 100</code>. Verify that irradiance, wind speed, and mounting inclination match across all three plates during the measurement window.
+        </div>
+      </div>
+
+      <!-- Physics Formula Card -->
+      <div class="card">
+        <h2>Governing Energy Balance</h2>
+        <div class="note-box">
+          <code>ε·σ·(T_s⁴ − T_sky⁴) + h_c·(T_s − T_a) = (1 − ρ)·I</code><br>
+          Stefan–Boltzmann constant <code>σ = 5.66961×10⁻⁸ W/(m²·K⁴)</code>.<br>
+          Reference plates: Black (<code>ρ=0.05, ε=0.90</code>), White (<code>ρ=0.80, ε=0.90</code>).<br>
+          Standard clear-sky test boundary: <code>I = 1000 W/m²</code>, <code>T_a = 310 K</code> (36.85 °C), <code>T_sky = 300 K</code> (26.85 °C).
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Visuals & Tables -->
+    <main>
+      <!-- 2D Contour Heatmap -->
+      <div class="card">
+        <h2>2D Design Heatmap: Solar Reflectance (ρ) vs. Thermal Emittance (ε)</h2>
+        <p class="desc">Live 41×41 contour map at the selected wind regime. Shows reference lines at <strong>SRI = 100</strong> (standard white benchmark), <strong>SRI = 110</strong> (high-performance cool roof), and your adjustable target line.</p>
+        <div id="sri-contour-zone"></div>
+      </div>
+
+      <!-- Three Wind Regimes Comparison -->
+      <div class="card" id="windCard">
+        <h2>Steady-State Temperature &amp; SRI Across Wind Regimes</h2>
+        <p class="desc">Compare equilibrium temperatures for your coating against the standard Black and White reference plates under low, medium, and high convection.</p>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Wind Regime</th>
+                <th>h<sub>c</sub> (W/m²·K)</th>
+                <th>Black Ref T<sub>b</sub></th>
+                <th>White Ref T<sub>w</sub></th>
+                <th>Sample T<sub>s</sub></th>
+                <th>ΔT vs. Black</th>
+                <th>SRI</th>
+              </tr>
+            </thead>
+            <tbody id="windTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Thermal Flux Diagram & Temperature Ruler -->
+      <div class="card" id="energyCard">
+        <h2>Surface Energy Balance Breakdown</h2>
+        <p class="desc">Live heat flux arrows (W/m²) at equilibrium for the selected wind regime. Positive radiation/convection leaves the surface toward sky/air.</p>
+        <div class="svg-wrap">
+          <svg id="energySvg" viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Surface thermal energy balance diagram"></svg>
+        </div>
+        <div class="ruler-wrap">
+          <div style="font-size:12px; font-weight:600; color:var(--muted);">Temperature Position vs. Reference Plates</div>
+          <div class="ruler-bar" id="tempRuler">
+            <div class="ruler-marker ref-white" id="markWhite"><span class="ruler-marker-label" id="lblWhite" style="color:#0284c7;">White</span></div>
+            <div class="ruler-marker ref-black" id="markBlack"><span class="ruler-marker-label" id="lblBlack" style="color:#dc2626;">Black</span></div>
+            <div class="ruler-marker ref-sample" id="markSample"><span class="ruler-marker-label" id="lblSample" style="color:#059669;">Sample</span></div>
+          </div>
+          <div class="ruler-scale" id="rulerScale">
+            <span>20 °C</span><span>40 °C</span><span>60 °C</span><span>80 °C</span><span>100 °C</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Gumroad Pro Pack CTA -->
+  <section class="cta-card no-print">
+    <div class="cta-content">
+      <div class="cta-eyebrow">Pro Spreadsheet &amp; Client Deliverable</div>
+      <h2>Need an editable Excel workbook for design reviews &amp; client submittals?</h2>
+      <p>Upgrade to the <strong>Cool Roof SRI Calculator Pro Pack ($19)</strong> to run formulas offline in Microsoft Excel or LibreOffice, test custom coating matrices with conditional-formatting heatmaps, and print a clean 1-page client summary.</p>
+      <div class="cta-features">
+        <span>✓ Dynamic Newton–Raphson Excel Solver (no macros)</span>
+        <span>✓ 2D ρ × ε Sensitivity Matrix Heatmap</span>
+        <span>✓ Printable 1-Page Client Summary + Chart</span>
+      </div>
+    </div>
+    <div class="cta-action">
+      <!-- Replace href below with your live Gumroad product URL -->
+      <a class="btn-primary" href="https://YOUR-HANDLE.gumroad.com/l/cool-roof-sri-pro" target="_blank" rel="noopener noreferrer">Get Pro Pack — $19 →</a>
+      <span class="cta-price-note">Instant .xlsx download · Zero subscriptions</span>
+    </div>
+  </section>
+
+  <footer>
+    General physics estimation model for building envelope engineering, material screening, and educational analysis.<br>
+    Formal code compliance or product certification must be verified through accredited laboratory testing under the applicable local or international standard.
+  </footer>
+</div>
+
+<script>
+(function () {
+  const SIGMA = 5.66961e-8;
+  const WINDS = [
+    { key: 'low',  name: 'Low Wind (0–2 m/s)',    hc: 5 },
+    { key: 'med',  name: 'Medium Wind (2–6 m/s)', hc: 12 },
+    { key: 'high', name: 'High Wind (6–10 m/s)',  hc: 30 }
+  ];
+
+  const state = {
+    calcMode: 'iter',
+    rho: 0.92,
+    eps: 0.94,
+    irr: 1000,
+    taC: 36.85,
+    tskyC: 26.85,
+    windKey: 'med',
+    targetSri: 100,
+    unit: 'C',
+    fTs: 35.2,
+    fTb: 72.5,
+    fTw: 41.0,
+    fTa: 32.0
+  };
+
+  function clamp(v, min, max) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+  }
+
+  function fmtTemp(c, digits = 1) {
+    if (state.unit === 'F') return `${(c * 9 / 5 + 32).toFixed(digits)} °F`;
+    return `${c.toFixed(digits)} °C`;
+  }
+
+  function fmtDelta(dc, digits = 1) {
+    if (state.unit === 'F') return `${(dc * 1.8).toFixed(digits)} °F`;
+    return `${dc.toFixed(digits)} °C`;
+  }
+
+  function solveTsK(rho, eps, hc, irr = 1000, taK = 310, tskyK = 300) {
+    const r = clamp(rho, 0, 1);
+    const e = clamp(eps, 0.01, 1);
+    const qAbs = (1 - r) * irr;
+    const tsky4 = Math.pow(tskyK, 4);
+    const hrApprox = 4 * e * SIGMA * Math.pow(taK, 3);
+    let ts = taK + (qAbs - e * SIGMA * (Math.pow(taK, 4) - tsky4)) / (hc + hrApprox);
+    if (!Number.isFinite(ts) || ts <= 100) ts = taK + 10;
+
+    for (let i = 0; i < 25; i++) {
+      const ts3 = ts * ts * ts;
+      const ts4 = ts3 * ts;
+      const f = e * SIGMA * (ts4 - tsky4) + hc * (ts - taK) - qAbs;
+      const df = 4 * e * SIGMA * ts3 + hc;
+      const step = f / df;
+      ts -= step;
+      if (Math.abs(step) < 1e-7) break;
+    }
+    return ts;
+  }
+
+  function calcSRI(rho, eps, hc, irr, taK, tskyK, tbK, twK) {
+    const ts = solveTsK(rho, eps, hc, irr, taK, tskyK);
+    const tb = tbK !== undefined ? tbK : solveTsK(0.05, 0.90, hc, irr, taK, tskyK);
+    const tw = twK !== undefined ? twK : solveTsK(0.80, 0.90, hc, irr, taK, tskyK);
+    const denom = tb - tw;
+    return Math.abs(denom) < 1e-9 ? 0 : ((tb - ts) / denom) * 100;
+  }
+
+  function drawContour(rho, eps, hc, irr, taK, tskyK, targetSri) {
+    const el = document.getElementById('sri-contour-zone');
+    if (!el || typeof Plotly === 'undefined') return;
+
+    const steps = 40;
+    const xVals = [];
+    const yVals = [];
+    for (let i = 0; i <= steps; i++) {
+      xVals.push(i / steps);
+      yVals.push(0.05 + (0.95 * i) / steps);
+    }
+
+    const tb = solveTsK(0.05, 0.90, hc, irr, taK, tskyK);
+    const tw = solveTsK(0.80, 0.90, hc, irr, taK, tskyK);
+    const zVals = [];
+    for (let j = 0; j < yVals.length; j++) {
+      const row = [];
+      for (let i = 0; i < xVals.length; i++) {
+        row.push(calcSRI(xVals[i], yVals[j], hc, irr, taK, tskyK, tb, tw));
+      }
+      zVals.push(row);
+    }
+
+    const curSri = calcSRI(rho, eps, hc, irr, taK, tskyK, tb, tw);
+
+    const traces = [
+      {
+        type: 'contour',
+        x: xVals,
+        y: yVals,
+        z: zVals,
+        colorscale: [
+          [0.0, '#1e3a8a'],
+          [0.25, '#2563eb'],
+          [0.45, '#38bdf8'],
+          [0.65, '#34d399'],
+          [0.82, '#fbbf24'],
+          [1.0, '#dc2626']
+        ],
+        contours: {
+          coloring: 'heatmap',
+          showlabels: true,
+          labelfont: { size: 10, color: 'rgba(255,255,255,0.92)' },
+          start: -20,
+          end: 130,
+          size: 15
+        },
+        line: { color: 'rgba(255,255,255,0.32)', width: 1 },
+        colorbar: {
+          title: { text: 'SRI', font: { size: 12 } },
+          thickness: 12,
+          len: 0.9
+        },
+        hovertemplate: 'ρ = %{x:.2f}<br>ε = %{y:.2f}<br>SRI = %{z:.1f}<extra></extra>'
+      },
+      // SRI = 100 reference line
+      {
+        type: 'contour',
+        x: xVals, y: yVals, z: zVals,
+        showscale: false,
+        contours: { coloring: 'none', start: 100, end: 100, size: 1, showlabels: true, labelfont: { size: 10, color: '#ffffff' } },
+        line: { color: 'rgba(255,255,255,0.9)', width: 2, dash: 'dash' },
+        hoverinfo: 'skip',
+        name: 'SRI = 100'
+      },
+      // SRI = 110 reference line
+      {
+        type: 'contour',
+        x: xVals, y: yVals, z: zVals,
+        showscale: false,
+        contours: { coloring: 'none', start: 110, end: 110, size: 1, showlabels: true, labelfont: { size: 10, color: '#0f172a' } },
+        line: { color: '#0f172a', width: 2, dash: 'dot' },
+        hoverinfo: 'skip',
+        name: 'SRI = 110'
+      },
+      // User adjustable target line
+      {
+        type: 'contour',
+        x: xVals, y: yVals, z: zVals,
+        showscale: false,
+        contours: { coloring: 'none', start: targetSri, end: targetSri, size: 1 },
+        line: { color: '#fef08a', width: 2.5 },
+        hoverinfo: 'skip',
+        name: `Target (${targetSri})`
+      },
+      // Current sample marker
+      {
+        type: 'scatter',
+        mode: 'markers+text',
+        x: [rho],
+        y: [eps],
+        text: [`SRI ${curSri.toFixed(1)}`],
+        textposition: rho > 0.78 ? 'middle left' : 'middle right',
+        textfont: { size: 12, color: '#0f172a', family: 'Arial, sans-serif' },
+        marker: {
+          size: 13,
+          color: '#ffffff',
+          line: { color: '#dc2626', width: 3 }
+        },
+        hovertemplate: `Current Coating<br>ρ = ${rho.toFixed(2)}<br>ε = ${eps.toFixed(2)}<br>SRI = ${curSri.toFixed(1)}<extra></extra>`,
+        showlegend: false
+      }
+    ];
+
+    const layout = {
+      margin: { t: 18, r: 16, b: 46, l: 52 },
+      paper_bgcolor: 'transparent',
+      plot_bgcolor: 'transparent',
+      xaxis: { title: 'Solar Reflectance (ρ)', range: [0, 1], dtick: 0.2, gridcolor: '#e2e8f0' },
+      yaxis: { title: 'Thermal Emittance (ε)', range: [0.05, 1], dtick: 0.2, gridcolor: '#e2e8f0' },
+      annotations: [
+        {
+          x: 0.02, y: 0.96, xref: 'paper', yref: 'paper',
+          text: `Dashed white: SRI 100 · Dotted dark: SRI 110 · Gold: Target ${targetSri}`,
+          showarrow: false,
+          font: { size: 11, color: '#f8fafc' },
+          bgcolor: 'rgba(15,23,42,0.72)',
+          borderpad: 4
+        }
+      ]
+    };
+
+    const config = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] };
+    Plotly.react(el, traces, layout, config);
+  }
+
+  function drawEnergySvg(qAbs, qRef, qRad, qConv, tsC, taC, tskyC) {
+    const svg = document.getElementById('energySvg');
+    if (!svg) return;
+    const convLabel = qConv >= 0 ? 'Convection Out' : 'Convection In';
+    const convColor = qConv >= 0 ? '#0284c7' : '#d97706';
+    svg.innerHTML = `
+      <defs>
+        <marker id="arrSun" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#f59e0b"/></marker>
+        <marker id="arrRad" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#7c3aed"/></marker>
+        <marker id="arrConv" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${convColor}"/></marker>
+      </defs>
+      <rect x="0" y="0" width="720" height="220" rx="10" fill="#f8fafc"/>
+      <!-- Coating Surface Slab -->
+      <rect x="60" y="152" width="600" height="36" rx="8" fill="#1e293b"/>
+      <text x="360" y="175" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">
+        Coating Surface  T_s = ${fmtTemp(tsC)}  (Air: ${fmtTemp(taC)} · Sky: ${fmtTemp(tskyC)})
+      </text>
+
+      <!-- Solar Reflected -->
+      <line x1="160" y1="30" x2="160" y2="142" stroke="#f59e0b" stroke-width="4" marker-end="url(#arrSun)"/>
+      <text x="160" y="20" text-anchor="middle" fill="#b45309" font-size="12" font-weight="700">Solar Absorbed</text>
+      <text x="160" y="88" text-anchor="end" dx="-12" fill="#92400e" font-size="13" font-weight="700">${qAbs.toFixed(1)} W/m²</text>
+      <text x="160" y="106" text-anchor="end" dx="-12" fill="#64748b" font-size="11">Reflected: ${qRef.toFixed(1)} W/m²</text>
+
+      <!-- Thermal Radiation -->
+      <line x1="360" y1="146" x2="360" y2="34" stroke="#7c3aed" stroke-width="4" marker-end="url(#arrRad)"/>
+      <text x="360" y="20" text-anchor="middle" fill="#6d28d9" font-size="12" font-weight="700">Net Thermal Radiation</text>
+      <text x="372" y="92" fill="#5b21b6" font-size="13" font-weight="700">${qRad.toFixed(1)} W/m²</text>
+
+      <!-- Convection -->
+      <line x1="560" y1="${qConv >= 0 ? 146 : 34}" x2="560" y2="${qConv >= 0 ? 34 : 146}" stroke="${convColor}" stroke-width="4" marker-end="url(#arrConv)"/>
+      <text x="560" y="20" text-anchor="middle" fill="${convColor}" font-size="12" font-weight="700">${convLabel}</text>
+      <text x="572" y="92" fill="${convColor}" font-size="13" font-weight="700">${Math.abs(qConv).toFixed(1)} W/m²</text>
+    `;
+  }
+
+  function updateRuler(tsC, tbC, twC) {
+    const minC = Math.min(20, Math.floor((Math.min(tsC, twC) - 5) / 10) * 10);
+    const maxC = Math.max(90, Math.ceil((Math.max(tsC, tbC) + 5) / 10) * 10);
+    const pos = c => `${clamp(((c - minC) / (maxC - minC)) * 100, 2, 98)}%`;
+
+    document.getElementById('markWhite').style.left = pos(twC);
+    document.getElementById('lblWhite').textContent = `W ${fmtTemp(twC, 0)}`;
+    document.getElementById('markBlack').style.left = pos(tbC);
+    document.getElementById('lblBlack').textContent = `B ${fmtTemp(tbC, 0)}`;
+    document.getElementById('markSample').style.left = pos(tsC);
+    document.getElementById('lblSample').textContent = `S ${fmtTemp(tsC, 1)}`;
+
+    const scale = document.getElementById('rulerScale');
+    scale.innerHTML = [0, 0.25, 0.5, 0.75, 1]
+      .map(f => `<span>${fmtTemp(minC + f * (maxC - minC), 0)}</span>`)
+      .join('');
+  }
+
+  function updateAll() {
+    const isIter = state.calcMode === 'iter';
+    document.getElementById('panelIter').classList.toggle('hidden', !isIter);
+    document.getElementById('panelField').classList.toggle('hidden', isIter);
+    document.getElementById('presetBar').classList.toggle('hidden', !isIter);
+    document.getElementById('windCard').classList.toggle('hidden', !isIter);
+    document.getElementById('energyCard').classList.toggle('hidden', !isIter);
+
+    let activeSri = 0, tsC = 0, tbC = 0, twC = 0, taC = state.taC;
+
+    if (isIter) {
+      const taK = state.taC + 273.15;
+      const tskyK = state.tskyC + 273.15;
+      const curWind = WINDS.find(w => w.key === state.windKey) || WINDS[1];
+
+      const tbody = document.getElementById('windTableBody');
+      tbody.innerHTML = '';
+
+      WINDS.forEach(w => {
+        const tbK = solveTsK(0.05, 0.90, w.hc, state.irr, taK, tskyK);
+        const twK = solveTsK(0.80, 0.90, w.hc, state.irr, taK, tskyK);
+        const tsK = solveTsK(state.rho, state.eps, w.hc, state.irr, taK, tskyK);
+        const sri = calcSRI(state.rho, state.eps, w.hc, state.irr, taK, tskyK, tbK, twK);
+        const tr = document.createElement('tr');
+        if (w.key === curWind.key) {
+          tr.className = 'highlight-row';
+          activeSri = sri;
+          tsC = tsK - 273.15;
+          tbC = tbK - 273.15;
+          twC = twK - 273.15;
+        }
+        tr.innerHTML = `
+          <td>${w.name}</td>
+          <td>${w.hc}</td>
+          <td>${fmtTemp(tbK - 273.15)}</td>
+          <td>${fmtTemp(twK - 273.15)}</td>
+          <td>${fmtTemp(tsK - 273.15)}</td>
+          <td>${fmtDelta(tbK - tsK)}</td>
+          <td><strong>${sri.toFixed(1)}</strong></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const tsKActive = tsC + 273.15;
+      const qAbs = (1 - state.rho) * state.irr;
+      const qRef = state.rho * state.irr;
+      const qRad = state.eps * SIGMA * (Math.pow(tsKActive, 4) - Math.pow(tskyK, 4));
+      const qConv = curWind.hc * (tsKActive - taK);
+
+      drawEnergySvg(qAbs, qRef, qRad, qConv, tsC, state.taC, state.tskyC);
+      updateRuler(tsC, tbC, twC);
+      drawContour(state.rho, state.eps, curWind.hc, state.irr, taK, tskyK, state.targetSri);
+      document.getElementById('kpiSriSub').innerHTML = `${curWind.name} (h<sub>c</sub> = ${curWind.hc} W/m²·K)`;
+    } else {
+      tsC = state.fTs;
+      tbC = state.fTb;
+      twC = state.fTw;
+      taC = state.fTa;
+      const denom = tbC - twC;
+      activeSri = Math.abs(denom) < 1e-6 ? 0 : ((tbC - tsC) / denom) * 100;
+      document.getElementById('kpiSriSub').textContent = 'Direct field-measured plate interpolation';
+      drawContour(state.rho, state.eps, 12, state.irr, state.taC + 273.15, state.tskyC + 273.15, state.targetSri);
+    }
+
+    document.getElementById('kpiSri').textContent = activeSri.toFixed(1);
+    document.getElementById('kpiTs').textContent = fmtTemp(tsC);
+    const dtAir = tsC - taC;
+    document.getElementById('kpiTsSub').textContent = `${dtAir >= 0 ? '+' : ''}${fmtDelta(dtAir)} vs. ambient air (${fmtTemp(taC)})`;
+    document.getElementById('kpiDropBlack').textContent = `-${fmtDelta(tbC - tsC)}`;
+    document.getElementById('kpiBlackSub').textContent = `Black ref: ${fmtTemp(tbC)} · White ref: ${fmtTemp(twC)}`;
+
+    const diff = activeSri - state.targetSri;
+    const pass = diff >= 0;
+    const targetEl = document.getElementById('kpiTargetStatus');
+    targetEl.textContent = pass ? `Pass (≥ ${state.targetSri})` : `Below (${state.targetSri})`;
+    targetEl.style.color = pass ? '#059669' : '#d97706';
+    document.getElementById('kpiTargetSub').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} SRI points margin`;
+
+    document.getElementById('statusStrip').innerHTML = `
+      <span class="pill ${pass ? 'pill-pass' : 'pill-warn'}">${pass ? '✓ Meets Target' : '△ Below Target'} (SRI ${state.targetSri})</span>
+      <span class="pill pill-neutral">ρ = ${state.rho.toFixed(2)} · ε = ${state.eps.toFixed(2)}</span>
+    `;
+  }
+
+  function syncPair(rangeId, numId, key, min, max) {
+    const r = document.getElementById(rangeId);
+    const n = document.getElementById(numId);
+    const handler = val => {
+      state[key] = clamp(val, min, max);
+      r.value = state[key];
+      n.value = state[key];
+      updateAll();
+    };
+    r.addEventListener('input', () => handler(r.value));
+    n.addEventListener('input', () => handler(n.value));
+  }
+
+  function bindNum(id, key, min, max) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      state[key] = clamp(el.value, min, max);
+      updateAll();
+    });
+  }
+
+  function init() {
+    // Load URL params if shared
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'field') state.calcMode = 'field';
+    ['rho', 'eps', 'irr', 'taC', 'tskyC', 'targetSri', 'fTs', 'fTb', 'fTw', 'fTa'].forEach(k => {
+      if (params.has(k) && Number.isFinite(Number(params.get(k)))) state[k] = Number(params.get(k));
+    });
+
+    document.getElementById('rhoRange').value = document.getElementById('rhoNum').value = state.rho;
+    document.getElementById('epsRange').value = document.getElementById('epsNum').value = state.eps;
+    document.getElementById('targetSriRange').value = document.getElementById('targetSriNum').value = state.targetSri;
+    document.getElementById('irrNum').value = state.irr;
+    document.getElementById('taNum').value = state.taC;
+    document.getElementById('tskyNum').value = state.tskyC;
+
+    syncPair('rhoRange', 'rhoNum', 'rho', 0, 1);
+    syncPair('epsRange', 'epsNum', 'eps', 0.05, 1);
+    syncPair('targetSriRange', 'targetSriNum', 'targetSri', 0, 135);
+    bindNum('irrNum', 'irr', 100, 1400);
+    bindNum('taNum', 'taC', -20, 60);
+    bindNum('tskyNum', 'tskyC', -40, 50);
+    bindNum('fTs', 'fTs', -20, 120);
+    bindNum('fTb', 'fTb', -20, 120);
+    bindNum('fTw', 'fTw', -20, 120);
+    bindNum('fTa', 'fTa', -20, 80);
+
+    document.getElementById('unitSelect').addEventListener('change', e => {
+      state.unit = e.target.value;
+      updateAll();
+    });
+
+    document.getElementById('tabModeIter').addEventListener('click', () => {
+      state.calcMode = 'iter';
+      document.getElementById('tabModeIter').classList.add('active');
+      document.getElementById('tabModeField').classList.remove('active');
+      updateAll();
+    });
+    document.getElementById('tabModeField').addEventListener('click', () => {
+      state.calcMode = 'field';
+      document.getElementById('tabModeField').classList.add('active');
+      document.getElementById('tabModeIter').classList.remove('active');
+      updateAll();
+    });
+
+    document.querySelectorAll('#windSelector .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#windSelector .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.windKey = btn.dataset.wind;
+        updateAll();
+      });
+    });
+
+    document.querySelectorAll('#presetBar .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#presetBar .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.rho = Number(btn.dataset.rho);
+        state.eps = Number(btn.dataset.eps);
+        document.getElementById('rhoRange').value = document.getElementById('rhoNum').value = state.rho;
+        document.getElementById('epsRange').value = document.getElementById('epsNum').value = state.eps;
+        updateAll();
+      });
+    });
+
+    document.getElementById('btnShare').addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', state.calcMode);
+      ['rho', 'eps', 'irr', 'taC', 'tskyC', 'targetSri', 'fTs', 'fTb', 'fTw', 'fTa'].forEach(k => url.searchParams.set(k, state[k]));
+      navigator.clipboard?.writeText(url.toString());
+      const btn = document.getElementById('btnShare');
+      const old = btn.textContent;
+      btn.textContent = 'Copied Link ✓';
+      setTimeout(() => { btn.textContent = old; }, 1800);
+    });
+
+    window.__reRenderSriContour = updateAll;
+    window.addEventListener('resize', () => {
+      const el = document.getElementById('sri-contour-zone');
+      if (el && typeof Plotly !== 'undefined') Plotly.Plots.resize(el);
+    });
+
+    updateAll();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
