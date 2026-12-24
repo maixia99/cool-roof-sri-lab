@@ -700,7 +700,7 @@
       <!-- 2D Contour Heatmap -->
       <div class="card">
         <h2>2D Design Heatmap: Solar Reflectance (ρ) vs. Thermal Emittance (ε)</h2>
-        <p class="desc">Live 41×41 contour map at the selected wind regime. Shows reference lines at <strong>SRI = 100</strong> (standard white benchmark), <strong>SRI = 110</strong> (high-performance cool roof), and your adjustable target line.</p>
+        <p class="desc">Live 41×41 contour map at the selected wind regime. Warm colors indicate hotter, low-SRI surfaces; cool teal/emerald indicates high-SRI cool-roof zones.</p>
         <div id="sri-contour-zone"></div>
       </div>
 
@@ -866,6 +866,13 @@
 
     const curSri = calcSRI(rho, eps, hc, irr, taK, tskyK, tb, tw);
 
+    // Smart label placement to avoid edges and overlapping contour lines
+    const xAnchor = rho > 0.72 ? 'right' : 'left';
+    const axOffset = rho > 0.72 ? -18 : 18;
+    let ayOffset = 0;
+    if (eps > 0.84) ayOffset = 22;
+    else if (eps < 0.20) ayOffset = -22;
+
     const traces = [
       {
         type: 'contour',
@@ -873,12 +880,12 @@
         y: yVals,
         z: zVals,
         colorscale: [
-          [0.0, '#1e3a8a'],
-          [0.25, '#2563eb'],
-          [0.45, '#38bdf8'],
-          [0.65, '#34d399'],
-          [0.82, '#fbbf24'],
-          [1.0, '#dc2626']
+          [0.0,  '#7f1d1d'], // Very hot / very low SRI
+          [0.22, '#b91c1c'],
+          [0.42, '#ea580c'], // Warm / moderate-low SRI
+          [0.62, '#f59e0b'], // Amber transition
+          [0.78, '#14b8a6'], // Cool teal
+          [1.0,  '#047857']  // High-performance emerald cool roof
         ],
         contours: {
           coloring: 'heatmap',
@@ -888,77 +895,134 @@
           end: 130,
           size: 15
         },
-        line: { color: 'rgba(255,255,255,0.32)', width: 1 },
+        line: { color: 'rgba(255,255,255,0.28)', width: 1 },
         colorbar: {
-          title: { text: 'SRI', font: { size: 12 } },
-          thickness: 12,
-          len: 0.9
+          title: { text: 'SRI', side: 'right', font: { size: 12, color: '#334155' } },
+          thickness: 14,
+          len: 0.92,
+          x: 1.02,
+          xpad: 6,
+          tickfont: { size: 11, color: '#475569' },
+          outlinecolor: '#cbd5e1',
+          outlinewidth: 1
         },
-        hovertemplate: 'ρ = %{x:.2f}<br>ε = %{y:.2f}<br>SRI = %{z:.1f}<extra></extra>'
+        hovertemplate: 'ρ = %{x:.2f}<br>ε = %{y:.2f}<br>SRI = %{z:.1f}<extra></extra>',
+        showlegend: false
       },
-      // SRI = 100 reference line
+      // SRI = 100 reference contour
       {
         type: 'contour',
         x: xVals, y: yVals, z: zVals,
         showscale: false,
+        showlegend: false,
         contours: { coloring: 'none', start: 100, end: 100, size: 1, showlabels: true, labelfont: { size: 10, color: '#ffffff' } },
-        line: { color: 'rgba(255,255,255,0.9)', width: 2, dash: 'dash' },
-        hoverinfo: 'skip',
-        name: 'SRI = 100'
+        line: { color: '#ffffff', width: 2.2, dash: 'dash' },
+        hoverinfo: 'skip'
       },
-      // SRI = 110 reference line
+      // SRI = 110 reference contour
       {
         type: 'contour',
         x: xVals, y: yVals, z: zVals,
         showscale: false,
+        showlegend: false,
         contours: { coloring: 'none', start: 110, end: 110, size: 1, showlabels: true, labelfont: { size: 10, color: '#0f172a' } },
-        line: { color: '#0f172a', width: 2, dash: 'dot' },
-        hoverinfo: 'skip',
-        name: 'SRI = 110'
+        line: { color: '#0f172a', width: 2.2, dash: 'dot' },
+        hoverinfo: 'skip'
       },
-      // User adjustable target line
+      // Adjustable target SRI contour
       {
         type: 'contour',
         x: xVals, y: yVals, z: zVals,
         showscale: false,
+        showlegend: false,
         contours: { coloring: 'none', start: targetSri, end: targetSri, size: 1 },
-        line: { color: '#fef08a', width: 2.5 },
-        hoverinfo: 'skip',
-        name: `Target (${targetSri})`
+        line: { color: '#fef08a', width: 2.6 },
+        hoverinfo: 'skip'
       },
-      // Current sample marker
+      // Clean legend-only proxy traces (accurate dash/dot styling in horizontal legend)
+      {
+        type: 'scatter', mode: 'lines', x: [null], y: [null],
+        name: 'SRI = 100 (dashed)',
+        line: { color: '#64748b', width: 2.2, dash: 'dash' },
+        hoverinfo: 'skip', showlegend: true
+      },
+      {
+        type: 'scatter', mode: 'lines', x: [null], y: [null],
+        name: 'SRI = 110 (dotted)',
+        line: { color: '#0f172a', width: 2.2, dash: 'dot' },
+        hoverinfo: 'skip', showlegend: true
+      },
+      {
+        type: 'scatter', mode: 'lines', x: [null], y: [null],
+        name: `Target SRI ${targetSri}`,
+        line: { color: '#eab308', width: 2.8 },
+        hoverinfo: 'skip', showlegend: true
+      },
+      // Current sample marker (label rendered via smart-offset pill annotation)
       {
         type: 'scatter',
-        mode: 'markers+text',
+        mode: 'markers',
         x: [rho],
         y: [eps],
-        text: [`SRI ${curSri.toFixed(1)}`],
-        textposition: rho > 0.78 ? 'middle left' : 'middle right',
-        textfont: { size: 12, color: '#0f172a', family: 'Arial, sans-serif' },
+        name: 'Current Coating',
         marker: {
           size: 13,
           color: '#ffffff',
           line: { color: '#dc2626', width: 3 }
         },
         hovertemplate: `Current Coating<br>ρ = ${rho.toFixed(2)}<br>ε = ${eps.toFixed(2)}<br>SRI = ${curSri.toFixed(1)}<extra></extra>`,
-        showlegend: false
+        showlegend: true
       }
     ];
 
     const layout = {
-      margin: { t: 18, r: 16, b: 46, l: 52 },
+      margin: { t: 54, r: 72, b: 52, l: 54 },
       paper_bgcolor: 'transparent',
       plot_bgcolor: 'transparent',
-      xaxis: { title: 'Solar Reflectance (ρ)', range: [0, 1], dtick: 0.2, gridcolor: '#e2e8f0' },
-      yaxis: { title: 'Thermal Emittance (ε)', range: [0.05, 1], dtick: 0.2, gridcolor: '#e2e8f0' },
+      xaxis: {
+        title: { text: 'Solar Reflectance (ρ)', standoff: 10 },
+        range: [0, 1],
+        dtick: 0.2,
+        gridcolor: 'rgba(226,232,240,0.65)',
+        zeroline: false
+      },
+      yaxis: {
+        title: { text: 'Thermal Emittance (ε)', standoff: 8 },
+        range: [0.05, 1],
+        dtick: 0.2,
+        gridcolor: 'rgba(226,232,240,0.65)',
+        zeroline: false
+      },
+      legend: {
+        orientation: 'h',
+        x: 0.5,
+        xanchor: 'center',
+        y: 1.03,
+        yanchor: 'bottom',
+        font: { size: 11.5, color: '#334155' },
+        bgcolor: 'rgba(255,255,255,0)',
+        itemwidth: 30,
+        traceorder: 'normal'
+      },
       annotations: [
         {
-          x: 0.02, y: 0.96, xref: 'paper', yref: 'paper',
-          text: `Dashed white: SRI 100 · Dotted dark: SRI 110 · Gold: Target ${targetSri}`,
-          showarrow: false,
-          font: { size: 11, color: '#f8fafc' },
-          bgcolor: 'rgba(15,23,42,0.72)',
-          borderpad: 4
+          x: rho,
+          y: eps,
+          xref: 'x',
+          yref: 'y',
+          text: `<b>SRI ${curSri.toFixed(1)}</b>`,
+          showarrow: true,
+          arrowhead: 0,
+          arrowwidth: 1.4,
+          arrowcolor: '#dc2626',
+          ax: axOffset,
+          ay: ayOffset,
+          xanchor: xAnchor,
+          font: { size: 11.5, color: '#0f172a', family: 'Arial, sans-serif' },
+          bgcolor: 'rgba(255,255,255,0.92)',
+          bordercolor: '#dc2626',
+          borderwidth: 1.2,
+          borderpad: 3
         }
       ]
     };
